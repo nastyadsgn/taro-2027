@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Мафия: угадай место</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Balsamiq+Sans:wght@700&family=Nunito:wght@600;800&display=swap" media="print" onload="this.media='all'">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;color-scheme:dark;color:#fdf0dc;font:600 18px/1.45 Nunito,system-ui,sans-serif;background:#1d3a32 repeating-linear-gradient(90deg,#1d3a32 0 44px,#234439 44px 60px);user-select:none;-webkit-user-select:none}
+main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:20px;text-align:center;max-width:460px;margin:auto}
+h1,h2{font:700 38px/1.08 "Balsamiq Sans",Nunito,sans-serif;margin:0;text-wrap:balance}
+p{margin:0;text-wrap:balance}[hidden]{display:none!important}
+#card{width:min(76vw,40vh,300px);aspect-ratio:2/3;perspective:1100px;border:0;padding:0;background:none;color:inherit;font:inherit;cursor:pointer;display:block}
+#in{display:block;position:relative;width:100%;height:100%;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;transition:transform .6s}
+.up #in{transform:rotateY(180deg)}
+.f{position:absolute;inset:0;border-radius:18px;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 14px 30px #0a1a158c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:18px;border:3px solid #e0b56c}
+.b{background:#7a1a2c;box-shadow:inset 0 0 0 8px #7a1a2c,inset 0 0 0 10px #e0b56c,0 14px 30px #0a1a158c}
+.b b{font:700 96px/1 "Balsamiq Sans",Nunito,sans-serif;width:150px;height:150px;border-radius:50%;background:#fdf0dc;color:#7a1a2c;display:grid;place-items:center}
+.r{transform:rotateY(180deg);background:#fdf0dc;color:#1d3a32}
+.r.m{background:#17171c;color:#fdf0dc;border-color:#c8404a}
+.r strong{font:700 32px/1.1 "Balsamiq Sans",Nunito,sans-serif}
+.r em{font:700 34px/1.1 "Balsamiq Sans",Nunito,sans-serif;color:#a3202f}
+.r span{font-size:16px;line-height:1.35}
+.btn{font:800 18px/1.2 Nunito,sans-serif;min-height:56px;padding:0 26px;width:100%;max-width:320px;border-radius:28px;border:2px solid #fdf0dc;background:#fdf0dc;color:#1d3a32;cursor:pointer;touch-action:manipulation}
+.btn.alt{background:none;color:#fdf0dc}
+.btn:focus-visible,#card:focus-visible{outline:3px solid #e0b56c;outline-offset:4px}
+#res{font-size:20px}
+@media(prefers-reduced-motion:reduce){#in{transition:none}}
+</style></head><body>
+<main id="play"><h1 id="who"></h1><p id="hint"></p>
+<button id="card"><span id="in"><span class="f b"><b id="num"></b></span><span class="f r" id="role"></span></span></button>
+<button class="btn" id="go"></button></main>
+<main id="talk" hidden><h2>Роли розданы</h2>
+<p id="first"></p>
+<p id="res" hidden></p>
+<button class="btn" id="show">Показать ответы</button><button class="btn alt" id="again">Новая игра</button></main>
+<script>
+{
+// Настройки: сколько игроков, сколько мафии и какие бывают места
+const N=7,M=2,PLACES=["Зоопарк","Школа","Больница","Аэропорт","Пляж","Кинотеатр","Супермаркет","Ресторан","Поезд","Цирк","Библиотека","Спортзал","Музей","Стройка","Баня","Каток","Свадьба","Детский сад","Парикмахерская","Горнолыжный курорт","Дача","Театр","Аквапарк","Автосервис","Гостиница","Ферма","Кладбище","Корабль","Банк","Полиция"];
+const $=i=>document.getElementById(i),KEY="mafia-2027",rnd=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
+let g,open=false,busy=false;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(g))}catch{}};
+function fresh(){
+ let used=g?.used||[];if(used.length>=PLACES.length-1)used=used.slice(-1); // места не повторяются, пока не кончатся
+ const left=PLACES.filter(p=>!used.includes(p)),place=left[rnd(left.length)],maf=[];
+ while(maf.length<M){const k=rnd(N);if(!maf.includes(k))maf.push(k)}
+ g={i:0,place,maf:maf.sort((a,b)=>a-b),first:rnd(N),used:[...used,place]};save();draw();
+}
+function draw(){
+ const end=g.i>=N;$("play").hidden=end;$("talk").hidden=!end;open=false;$("card").classList.remove("up");$("role").textContent="";
+ if(end){$("first").textContent=`Первый вопрос задаёт игрок ${g.first+1}`;$("res").hidden=true;$("show").hidden=false;$("show").textContent="Показать ответы";return}
+ $("who").textContent=`Игрок ${g.i+1}`;$("num").textContent=g.i+1;$("hint").textContent="Никому не показывай";$("go").textContent="Открыть карту";$("card").setAttribute("aria-label","Открыть карту");
+}
+async function tap(){
+ if(busy)return;busy=true;
+ if(!open){
+  const m=g.maf.includes(g.i),r=$("role");r.className="f r"+(m?" m":"");
+  r.innerHTML=m?`<strong>Мафия</strong>`:`<strong>Мирный житель</strong><span>Место:</span><em>${g.place}</em>`;
+  $("card").classList.add("up");open=true;$("hint").textContent="Запомни и закрой";$("go").textContent=g.i<N-1?"Закрыть и передать дальше":"Закрыть и начать игру";$("card").setAttribute("aria-label","Закрыть карту");
+  setTimeout(()=>busy=false,700);
+ }else{
+  $("card").classList.remove("up");setTimeout(()=>{g.i++;save();draw();setTimeout(()=>busy=false,350)},450);
+ }
+}
+$("go").onclick=$("card").onclick=tap;
+let sure=false;
+$("show").onclick=()=>{if(!sure){sure=true;$("show").textContent="Точно показать?";setTimeout(()=>{sure=false;if(!$("show").hidden)$("show").textContent="Показать ответы"},3000);return}
+ sure=false;$("res").textContent=`Место: ${g.place}. Мафия: игроки ${g.maf.map(k=>k+1).join(" и ")}`;$("res").hidden=false;$("show").hidden=true};
+$("again").onclick=fresh;
+try{g=JSON.parse(localStorage.getItem(KEY))}catch{}
+g&&g.maf&&g.i<=N?draw():fresh();
+}
+</script></body></html>
